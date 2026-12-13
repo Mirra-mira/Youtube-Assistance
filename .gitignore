@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+
+# Config cá nhân (có OBS password) + OAuth YouTube
+config.json
+config.json.tmp
+secrets/
