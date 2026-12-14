@@ -46,6 +46,15 @@ DEFAULTS = {
     "overlay_alpha":     0.85,   # độ đục 0.3..1.0
     "overlay_font_size": 11,
     "overlay_geometry":  "",     # "WxH+X+Y" — lưu vị trí/kích thước lần trước
+    "overlay_auto_hide_s": 30,   # không có tin mới sau N giây → tạm ẩn overlay (0 = không ẩn)
+
+    # Voice — đọc to tin chat bằng Edge TTS
+    "tts_enabled":        False,
+    "tts_voice":          "vi-VN-HoaiMyNeural",
+    "tts_read_author":    True,    # đọc tên người gửi trước nội dung
+    "tts_superchat_only": False,   # chỉ đọc Super Chat + thành viên mới
+    "tts_rate":           0,       # tốc độ, % (-50..+50)
+    "tts_volume":         80,      # âm lượng 0..100
     "window_geometry":   "",     # vị trí cửa sổ panel điều khiển
 }
 

@@ -2,7 +2,11 @@
 overlay.py — Cửa sổ chat nổi luôn trên cùng (always-on-top) cho streamer 1 màn hình.
 
 Chuyển thể từ Yuhara `yuhara_app/overlay.py` (ChatOverlay). Khác Yuhara:
-  - KHÔNG tự ẩn (Yuhara ẩn sau 30s) — streamer cần nhìn chat liên tục.
+  - Tự ẩn sau N giây không có tin mới (mặc định 30s, 0 = không ẩn), có tin mới thì tự hiện
+    lại. KHÔNG ẩn khi chuột đang đặt trên overlay (đang đọc/kéo). Bấm × = ẩn hẳn: tin mới
+    không tự bật lên cho tới khi bấm Hiện trong panel.
+  - Đổi kích thước bằng ô Rộng × Cao trong panel (set_size) hoặc kéo góc ◢.
+  - Nút 🔊/🔇 trên header bật/tắt đọc to tin chat (voice).
   - Kéo được ở header + kéo góc dưới-phải để đổi kích thước; vị trí được lưu lại.
   - Tô màu theo vai trò (owner/mod/member) + khung nổi bật cho Super Chat / thành viên mới.
   - Chỉ tự cuộn xuống khi đang ở cuối — kéo lên đọc tin cũ thì không bị giật xuống.
@@ -35,11 +39,17 @@ CLOSE_FG  = "#f38ba8"
 
 class ChatOverlay:
     def __init__(self, root: tk.Tk, alpha: float = 0.85, font_size: int = 11,
-                 geometry: str = "", on_change=None):
+                 geometry: str = "", on_change=None, auto_hide_s: int = 30,
+                 on_voice_toggle=None):
         """on_change(alpha, font_size, geometry): gọi khi streamer đổi cỡ chữ / kéo /
-        resize — panel dùng để lưu config."""
+        resize — panel dùng để lưu config + đồng bộ ô Rộng × Cao.
+        on_voice_toggle(): gọi khi bấm nút 🔊/🔇 trên header."""
         self.root = root
         self._on_change = on_change
+        self._on_voice_toggle = on_voice_toggle
+        self._auto_hide_s = int(auto_hide_s)
+        self._hide_timer = None    # id của root.after đang đếm ngược tự ẩn
+        self._manual_hidden = False  # streamer bấm × → không tự hiện lại khi có tin
         self._font_size = int(font_size)
         self._alpha = float(alpha)
         self._drag = None          # (dx, dy) khi đang kéo header
@@ -85,12 +95,15 @@ class ChatOverlay:
         _btn("×", self.hide, CLOSE_FG)
         _btn("A+", lambda: self.set_font_size(self._font_size + 1))
         _btn("A−", lambda: self.set_font_size(self._font_size - 1))
+        self._voice_btn = None
+        if self._on_voice_toggle:
+            self._voice_btn = _btn("🔇", self._on_voice_toggle)
 
         # Kéo header để di chuyển
         for w in (header, title):
             w.bind("<Button-1>", self._drag_start)
             w.bind("<B1-Motion>", self._drag_move)
-            w.bind("<ButtonRelease-1>", lambda _e: self._notify())
+            w.bind("<ButtonRelease-1>", lambda _e: self._drag_end())
 
         body = tk.Frame(self._win, bg=BG)
         body.pack(fill="both", expand=True, padx=4, pady=(2, 0))
@@ -109,7 +122,7 @@ class ChatOverlay:
         grip.place(relx=1.0, rely=1.0, anchor="se")
         grip.bind("<Button-1>", self._resize_start)
         grip.bind("<B1-Motion>", self._resize_move)
-        grip.bind("<ButtonRelease-1>", lambda _e: self._notify())
+        grip.bind("<ButtonRelease-1>", lambda _e: self._resize_end())
 
     def _apply_fonts(self):
         fs = self._font_size
@@ -130,17 +143,49 @@ class ChatOverlay:
 
     def push(self, msg: dict):
         """Thêm 1 tin chat (dict chuẩn hoá từ chat_sources). Gọi từ thread nào cũng được."""
-        self._marshal(lambda: self._append(msg))
+        self._marshal(lambda: self._on_new(msg))
 
     def push_system(self, text: str):
         """Dòng thông báo (bắt đầu/dừng đọc chat...)."""
-        self._marshal(lambda: self._append({"kind": "system", "text": text}))
+        self._marshal(lambda: self._on_new({"kind": "system", "text": text}))
 
     def show(self):
-        self._marshal(self._do_show)
+        """Hiện overlay (bỏ trạng thái 'ẩn hẳn' do bấm ×)."""
+        def _f():
+            self._manual_hidden = False
+            self._do_show()
+            self._reset_hide_timer()
+        self._marshal(_f)
 
     def hide(self):
-        self._marshal(self._win.withdraw)
+        """Ẩn hẳn (nút × / panel): tin mới KHÔNG tự bật overlay lên."""
+        def _f():
+            self._manual_hidden = True
+            self._cancel_hide_timer()
+            self._win.withdraw()
+        self._marshal(_f)
+
+    def set_auto_hide(self, seconds: int):
+        """Đổi thời gian tự ẩn (0 = không bao giờ tự ẩn)."""
+        self._auto_hide_s = max(int(seconds), 0)
+        self._reset_hide_timer()
+
+    def set_size(self, width: int, height: int):
+        """Đổi kích thước (giữ nguyên vị trí góc trên-trái). Gọi từ panel."""
+        self._win.geometry(f"{max(MIN_W, int(width))}x{max(MIN_H, int(height))}")
+        self._win.update_idletasks()
+        self._notify()
+
+    def size(self) -> tuple[int, int]:
+        """(rộng, cao) hiện tại — đọc từ wm_geometry nên đúng cả khi đang ẩn."""
+        wh = self.geometry().split("+")[0]
+        w, h = wh.split("x")
+        return int(w), int(h)
+
+    def set_voice_indicator(self, on: bool):
+        """Cập nhật icon nút voice trên header (🔊 bật / 🔇 tắt)."""
+        if self._voice_btn is not None:
+            self._voice_btn.config(text="🔊" if on else "🔇")
 
     def is_visible(self) -> bool:
         return self._win.winfo_viewable() == 1
@@ -165,6 +210,42 @@ class ChatOverlay:
             self.root.after(0, fn)
         except (RuntimeError, tk.TclError):
             pass   # root đã destroy (đang thoát app)
+
+    def _on_new(self, msg: dict):
+        """Có tin mới: thêm vào khung, hiện lại nếu đang tự ẩn, đếm lại 30s."""
+        self._append(msg)
+        if not self._manual_hidden:
+            if not self._win.winfo_viewable():
+                self._do_show()
+            self._reset_hide_timer()
+
+    # ── Tự ẩn khi không có tin mới ───────────────────────────────────────────
+
+    def _cancel_hide_timer(self):
+        if self._hide_timer is not None:
+            try:
+                self.root.after_cancel(self._hide_timer)
+            except tk.TclError:
+                pass
+            self._hide_timer = None
+
+    def _reset_hide_timer(self):
+        self._cancel_hide_timer()
+        if self._auto_hide_s > 0:
+            self._hide_timer = self.root.after(self._auto_hide_s * 1000, self._auto_hide)
+
+    def _pointer_inside(self) -> bool:
+        x, y = self._win.winfo_pointerxy()
+        wx, wy = self._win.winfo_rootx(), self._win.winfo_rooty()
+        return wx <= x < wx + self._win.winfo_width() and wy <= y < wy + self._win.winfo_height()
+
+    def _auto_hide(self):
+        self._hide_timer = None
+        # Chuột đang ở trên overlay (đang đọc tin cũ / kéo / resize) → chưa ẩn, hỏi lại sau 5s
+        if self._win.winfo_viewable() and (self._pointer_inside() or self._drag or self._resize):
+            self._hide_timer = self.root.after(5000, self._auto_hide)
+            return
+        self._win.withdraw()   # tạm ẩn — tin mới sẽ hiện lại (_on_new)
 
     def _append(self, msg: dict):
         t = self._text
@@ -238,6 +319,10 @@ class ChatOverlay:
     def _drag_start(self, e):
         self._drag = (e.x_root - self._win.winfo_x(), e.y_root - self._win.winfo_y())
 
+    def _drag_end(self):
+        self._drag = None
+        self._notify()
+
     def _drag_move(self, e):
         if self._drag:
             dx, dy = self._drag
@@ -246,6 +331,10 @@ class ChatOverlay:
     # Kéo góc đổi kích thước
     def _resize_start(self, e):
         self._resize = (e.x_root, e.y_root, self._win.winfo_width(), self._win.winfo_height())
+
+    def _resize_end(self):
+        self._resize = None
+        self._notify()
 
     def _resize_move(self, e):
         if self._resize:

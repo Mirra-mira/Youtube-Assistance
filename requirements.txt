@@ -3,3 +3,5 @@ obsws-python>=1.8.0
 # YouTube Data API v3 (đọc chat + Chọn broadcast)
 google-api-python-client>=2.0
 google-auth-oauthlib>=1.0
+# Đọc to tin chat (Edge TTS — giọng neural Microsoft, cần mạng)
+edge-tts>=7.0

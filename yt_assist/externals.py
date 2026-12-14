@@ -1,5 +1,5 @@
 """
-externals.py — Mở app bên ngoài (OBS, VNyan, Warudo, VSeeFace, ...).
+externals.py — Mở / đóng app bên ngoài (OBS, VNyan, Warudo, VSeeFace, ...).
 
 Copy từ Yuhara `yuhara_app/control.py` (_is_process_running, _launch_external).
 Khác Yuhara: danh sách app không cố định (VNyan/VoiceVox/OBS) mà do streamer tự
@@ -58,3 +58,30 @@ def launch_external(path: str, name: str) -> tuple[bool, str]:
         return True, f"{name} OK"
     except Exception as e:
         return False, f"{name} lỗi: {type(e).__name__}: {e}"
+
+
+def close_external(path: str, name: str, wait_s: float = 6.0) -> tuple[bool, str]:
+    """Đóng app NHẸ NHÀNG (taskkill không /F = gửi lệnh đóng cửa sổ như bấm X) để app kịp
+    lưu cấu hình. Đợi tối đa `wait_s` giây; app vẫn còn chạy (vd OBS hỏi "đang stream,
+    thoát không?") → báo lại để streamer tự xử lý, KHÔNG ép tắt (tránh mất dữ liệu).
+    Trả (đã đóng/không chạy, message)."""
+    import time
+    exe_name = os.path.basename(path or "")
+    if not exe_name:
+        return True, f"{name}: path rỗng (bỏ qua)"
+    if not is_process_running(exe_name):
+        return True, f"{name} không chạy"
+    try:
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/IM", exe_name], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=5, creationflags=0x08000000)
+        else:
+            subprocess.run(["pkill", "-x", os.path.splitext(exe_name)[0]], timeout=5)
+    except Exception as e:
+        return False, f"{name} lỗi: {type(e).__name__}: {e}"
+    deadline = time.time() + wait_s
+    while time.time() < deadline:
+        time.sleep(0.5)
+        if not is_process_running(exe_name):
+            return True, f"{name} đã đóng"
+    return False, f"{name} chưa đóng (app có thể đang hỏi xác nhận)"

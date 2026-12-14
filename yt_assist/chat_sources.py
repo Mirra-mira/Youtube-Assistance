@@ -18,7 +18,8 @@ Message chuẩn hoá (dict):
   {"author": str, "text": str,
    "kind": "text" | "superchat" | "member",
    "amount": str,                 # "₫50.000", "$5.00"... (rỗng nếu không phải superchat)
-   "role": "owner" | "mod" | "member" | ""}
+   "role": "owner" | "mod" | "member" | "",
+   "backlog": bool}               # True = tin cũ có sẵn ở lần lấy đầu tiên (voice bỏ qua)
 """
 import threading
 from typing import Callable
@@ -82,6 +83,7 @@ def run_official(video_id: str, on_message: OnMessage, stop: threading.Event,
 
     on_status(f"Đang đọc chat — {video_id}", "green")
     page_token = None
+    first_page = True   # lần lấy đầu trả về cả tin cũ trước khi bắt đầu đọc → đánh dấu backlog
     while not stop.is_set():
         try:
             params = {"liveChatId": live_chat_id, "part": "snippet,authorDetails"}
@@ -92,7 +94,8 @@ def run_official(video_id: str, on_message: OnMessage, stop: threading.Event,
             for item in resp.get("items", []):
                 if stop.is_set():
                     break
-                on_message(_parse_item(item))
+                on_message({**_parse_item(item), "backlog": first_page})
+            first_page = False
             # Tôn trọng pollingIntervalMillis YouTube gợi ý; stop.wait trả sớm khi bấm dừng
             stop.wait(max(int(resp.get("pollingIntervalMillis", 5000)) / 1000.0, MIN_POLL_INTERVAL_S))
         except HttpError as e:

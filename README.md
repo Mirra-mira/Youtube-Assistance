@@ -5,6 +5,7 @@ Panel điều khiển + **overlay chat luôn nổi trên cùng** cho streamer Yo
 
 Không dùng AI/LLM nào (không cần Gemini, OpenAI…). Thứ duy nhất cần đăng nhập là
 **YouTube Data API** — API của chính YouTube để lấy tin chat (miễn phí).
+Voice đọc tin dùng **Edge TTS** (giọng của Microsoft, miễn phí, không cần tài khoản).
 
 ---
 
@@ -15,20 +16,25 @@ Không dùng AI/LLM nào (không cần Gemini, OpenAI…). Thứ duy nhất cầ
 4. [Kết nối OBS (tuỳ chọn)](#kết-nối-obs-tuỳ-chọn)
 5. [Sử dụng hằng ngày](#sử-dụng-hằng-ngày)
 6. [Overlay chat](#overlay-chat)
-7. [Xử lý sự cố](#xử-lý-sự-cố)
-8. [Giới hạn & lưu ý](#giới-hạn--lưu-ý)
-9. [Cấu trúc project](#cấu-trúc-project)
+7. [Voice — đọc to tin chat](#voice--đọc-to-tin-chat)
+8. [Xử lý sự cố](#xử-lý-sự-cố)
+9. [Giới hạn & lưu ý](#giới-hạn--lưu-ý)
+10. [Cấu trúc project](#cấu-trúc-project)
 
 ---
 
 ## Tính năng
-- **Overlay chat**: luôn nổi trên cùng, không viền, kéo thả, đổi kích thước, đổi cỡ chữ,
-  chỉnh độ đục. Tô màu chủ kênh / mod / thành viên; Super Chat và thành viên mới có khung
+- **Overlay chat**: luôn nổi trên cùng, không viền, kéo thả, đổi kích thước (kéo góc hoặc
+  gõ Rộng × Cao), đổi cỡ chữ, chỉnh độ đục. **Tự ẩn sau 30 giây không có tin mới**, có tin
+  là hiện lại. Tô màu chủ kênh / mod / thành viên; Super Chat và thành viên mới có khung
   nổi bật. Kéo lên đọc tin cũ thì không bị giật xuống.
+- **Voice**: đọc to tin chat bằng giọng neural (có tiếng Việt), chọn giọng, tốc độ, âm lượng,
+  chỉ đọc Super Chat; bật/tắt nhanh bằng nút 🔊/🔇 ngay trên overlay.
 - **Đọc chat**: dán link live là đọc được — kể cả live của kênh khác (chat công khai).
 - **Chọn broadcast**: liệt kê các buổi live đang/sắp diễn ra của kênh bạn để chọn nhanh.
 - **OBS**: Go Live / Stop Stream ngay từ panel (qua OBS WebSocket).
-- **App livestream**: thêm bất kỳ app nào (VNyan, Warudo, VSeeFace, …) — 1 nút mở tất cả.
+- **App livestream**: thêm bất kỳ app nào (VNyan, Warudo, VSeeFace, …) — 1 nút mở tất cả,
+  1 nút đóng tất cả.
 
 ---
 
@@ -112,6 +118,10 @@ hiển thị. Chọn 1 dòng rồi bấm **− Xoá** để bỏ.
 4. **▶ Go Live** — OBS bắt đầu stream. Nếu OBS chưa chọn broadcast, app đợi bạn chọn trong OBS
    (tối đa 120 giây) rồi tự Start. Stream chạy xong → **tự bắt đầu đọc chat**.
 5. Kết thúc: **⏹ Stop Stream** — dừng stream OBS + dừng đọc chat.
+6. **⛔ Đóng app** — đóng OBS + toàn bộ app livestream trong danh sách (có hỏi xác nhận).
+   App được đóng nhẹ nhàng như bấm nút X để kịp lưu cấu hình; app nào đang hỏi xác nhận
+   (vd OBS hỏi "đang stream, thoát không?") sẽ được báo lại để bạn tự xử lý — app không bị
+   ép tắt.
 
 ### Chỉ đọc chat (không điều khiển OBS)
 Điền Video ID / Link → bấm **▶ Đọc chat**. Bấm lại (**⏹ Dừng đọc**) để dừng.
@@ -126,10 +136,12 @@ Chấm tròn cạnh dòng chữ ở cuối panel: 🟢 ổn · 🟠 đang chờ/
 | Thao tác | Cách làm |
 |---|---|
 | Di chuyển | Giữ chuột ở thanh tiêu đề "YouTube Chat" rồi kéo |
-| Đổi kích thước | Kéo góc **◢** dưới-phải |
+| Đổi kích thước | Kéo góc **◢** dưới-phải, hoặc gõ **Rộng × Cao** (px) trong panel rồi bấm **Áp dụng** / Enter |
+| Tự ẩn | Không có tin mới sau **Tự ẩn sau … giây** (mặc định 30) → overlay tạm ẩn, có tin mới là hiện lại. Gõ `0` để không bao giờ tự ẩn. Chuột đang đặt trên overlay thì không ẩn |
 | Cỡ chữ | Nút **A−** / **A+** trên thanh tiêu đề |
 | Độ trong suốt | Thanh **Độ đục** trong panel |
-| Ẩn / hiện | Nút **×** trên overlay, hoặc **👁 Hiện/Ẩn** trong panel |
+| Ẩn hẳn / hiện lại | Nút **×** trên overlay hoặc **👁 Hiện/Ẩn** trong panel. Đã ẩn hẳn bằng × thì tin mới **không** tự bật overlay lên — bấm **👁 Hiện/Ẩn** để hiện lại |
+| Bật/tắt voice | Nút **🔊 / 🔇** trên thanh tiêu đề overlay |
 | Xoá tin cũ | **🗑 Xoá chat** trong panel |
 | Đọc tin cũ | Cuộn lên — tin mới không kéo bạn xuống; cuộn về cuối để theo dõi tiếp |
 
@@ -140,6 +152,37 @@ Vị trí, kích thước, cỡ chữ, độ đục được lưu lại cho lầ
 
 > Mẹo: game nên chạy ở chế độ **Borderless / Windowed fullscreen**. Ở chế độ Fullscreen
 > độc quyền, Windows không cho cửa sổ nào nổi lên trên game.
+
+---
+
+## Voice — đọc to tin chat
+
+Mục **Voice** trong panel:
+
+| Tuỳ chọn | Ý nghĩa |
+|---|---|
+| **Bật đọc tin** | Bật/tắt đọc to (giống nút 🔊/🔇 trên overlay). Tắt là im ngay, bỏ các tin đang chờ |
+| **Giọng** | Chọn trong danh sách, hoặc gõ tên giọng khác của Edge TTS |
+| **🔈 Nghe thử** | Đọc một câu mẫu với giọng + tốc độ + âm lượng đang chọn |
+| **Đọc tên người gửi** | "Tên: nội dung" thay vì chỉ đọc nội dung |
+| **Chỉ đọc Super Chat / thành viên mới** | Tin thường chỉ hiện chữ, không đọc |
+| **Tốc độ %** / **Âm lượng** | -50…+50% / 0…100 |
+
+Giọng có sẵn trong danh sách: `vi-VN-HoaiMyNeural` (nữ), `vi-VN-NamMinhNeural` (nam),
+`en-US-EmmaMultilingualNeural`, `en-US-AndrewMultilingualNeural` (đa ngôn ngữ, đọc được cả
+tiếng Việt), `ja-JP-NanamiNeural`. Xem toàn bộ giọng: mở terminal ở thư mục project, chạy
+`.venv\Scripts\edge-tts.exe --list-voices`.
+
+App tự bỏ qua, không đọc:
+- tin của **chủ kênh** (chính bạn gõ),
+- các tin cũ có sẵn lúc mới bấm Đọc chat,
+- tin chỉ toàn emoji; emoji và link trong tin (link đọc thành "link"),
+- tin chờ quá **20 giây** — chat nhanh hơn tốc độ đọc thì app ưu tiên tin mới nhất
+  (hàng đợi tối đa 4 tin).
+
+> Voice cần Internet. Âm thanh phát ra thiết bị âm thanh mặc định của Windows. Nếu không muốn
+> viewer nghe thấy giọng đọc, đừng để OBS thu "Desktop Audio" của thiết bị đó (dùng tai nghe
+> hoặc tách thiết bị âm thanh).
 
 ---
 
@@ -157,6 +200,11 @@ Vị trí, kích thước, cỡ chữ, độ đục được lưu lại cho lầ
 | `không kết nối được OBS` | OBS chưa mở, hoặc chưa bật WebSocket server, hoặc sai Port. |
 | `OBS timeout — chưa stream được sau 120s` | Chưa chọn broadcast/Stream Key trong OBS. Chọn xong bấm Go Live lại. |
 | Overlay biến mất sau lưng game | Chuyển game sang Borderless / Windowed fullscreen. |
+| Overlay tự biến mất khi chat im | Đây là tính năng tự ẩn — có tin mới sẽ hiện lại. Muốn luôn hiện: gõ `0` ở **Tự ẩn sau** → Áp dụng. |
+| `Voice lỗi (Edge TTS có thể đang chập chờn…)` | Dịch vụ Edge TTS của Microsoft thỉnh thoảng từ chối hoặc phản hồi chậm (lỗi `ConnectionClosedBeforeAudio`). Tin đó bị bỏ qua, các tin sau vẫn đọc bình thường khi dịch vụ ổn lại. Lỗi kéo dài: kiểm tra mạng, thử giọng khác. |
+| `Thiếu thư viện edge-tts` | Chạy lại `setup.bat`. |
+| Bật voice nhưng không nghe gì | Kiểm tra **Âm lượng** trong panel, âm lượng Windows, và thiết bị âm thanh mặc định. Bấm **🔈 Nghe thử**. |
+| `Chưa đóng hết — … chưa đóng` | App đó đang hỏi xác nhận (vd OBS đang stream) — chuyển sang app đó để trả lời. |
 | Bấm `start.bat` không thấy gì | Chưa chạy `setup.bat`. Để xem lỗi: mở terminal ở thư mục project, chạy `.venv\Scripts\python.exe -m yt_assist`. |
 
 ---
@@ -166,7 +214,10 @@ Vị trí, kích thước, cỡ chữ, độ đục được lưu lại cho lầ
   → đủ khoảng **2–3 giờ stream/ngày**. Bấm **⏹ Dừng đọc** khi không cần để tiết kiệm.
 - Chat có độ trễ vài giây (theo nhịp YouTube cho phép đọc).
 - Tên người xem hiển thị theo tên kênh (display name).
-- Đóng cửa sổ panel = thoát app: dừng đọc chat nhưng **không** dừng stream OBS.
+- Đóng cửa sổ panel = thoát app: dừng đọc chat + voice nhưng **không** dừng stream OBS và
+  không đóng các app ngoài (dùng **⛔ Đóng app** nếu muốn).
+- Edge TTS là dịch vụ miễn phí không chính thức của Microsoft: thỉnh thoảng chập chờn, và có
+  thể thay đổi/ngừng mà không báo trước.
 - `config.json` lưu cấu hình (có OBS password) — không chia sẻ file này.
 - Không dùng thư viện đọc chat "không cần đăng nhập" (chat-downloader, pytchat) vì hiện đang
   hỏng do YouTube đổi API nội bộ.
@@ -187,10 +238,11 @@ Youtube Assistance/
   secrets/           OAuth YouTube (không commit)
   yt_assist/
     gui.py           Panel điều khiển (Tkinter)
-    overlay.py       Cửa sổ chat nổi
+    overlay.py       Cửa sổ chat nổi (kích thước, tự ẩn, nút voice)
+    tts.py           Voice: đọc to tin chat bằng Edge TTS, phát qua MCI của Windows
     chat_sources.py  Đọc chat qua YouTube Data API v3
     youtube_auth.py  OAuth, liệt kê broadcast, parse video ID từ link
     obs.py           OBS WebSocket: start/stop/status
-    externals.py     Mở app ngoài
+    externals.py     Mở / đóng app ngoài
     config.py        Đường dẫn + load/save config.json
 ```
