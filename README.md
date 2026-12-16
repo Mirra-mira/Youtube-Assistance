@@ -79,7 +79,7 @@ App cần quyền **chỉ đọc** (`youtube.readonly`) — không đăng bài, 
      secrets/
        client_secret.json   ← đặt ở đây
    ```
-6. Mở app → bấm **📋 Chọn broadcast** (hoặc **▶ Đọc chat**). Trình duyệt mở trang đăng nhập Google:
+6. Mở app → mở mục **YouTube** → bấm **📋 Chọn broadcast** (hoặc **▶ Đọc chat**). Trình duyệt mở trang đăng nhập Google:
    - Chọn tài khoản kênh của bạn.
    - Gặp màn "Google hasn't verified this app" → **Continue** (đây là app của chính bạn).
    - Cho phép quyền → thấy "The authentication flow has completed" là xong.
@@ -97,13 +97,19 @@ vẫn hoạt động bình thường.
 1. Mở OBS → **Tools → WebSocket Server Settings**.
 2. Tick **Enable WebSocket server**, tick **Enable Authentication**, bấm **Show Connect Info**
    để xem Port và Password.
-3. Trong panel, mục **OBS (WebSocket)**:
+3. Trong panel, bấm mở mục **OBS**:
    - **OBS exe**: bấm `…` chọn `obs64.exe` (thường ở `C:\Program Files\obs-studio\bin\64bit\`).
    - **Host**: `localhost` · **Port**: `4455` (mặc định) · **Password**: dán password ở bước 2.
 
 ---
 
 ## Sử dụng hằng ngày
+
+### Panel
+Cấu hình chia thành 5 mục: **YouTube**, **OBS**, **App livestream**, **Overlay chat**, **Voice**.
+Bấm vào tên mục để mở, bấm lần nữa để gập. Mở được nhiều mục cùng lúc; cửa sổ tự cao/thấp theo
+nội dung (quá chiều cao màn hình thì cuộn được). App nhớ các mục đang mở cho lần sau.
+Dòng trạng thái và 4 nút **Mở app / Đóng app / Go Live / Stop Stream** luôn hiện ở cuối panel.
 
 ### Thêm app livestream (làm 1 lần)
 Mục **App livestream** → **+ Thêm** → chọn file `.exe` (VNyan, Warudo, VSeeFace, …) → đặt tên
@@ -112,7 +118,7 @@ hiển thị. Chọn 1 dòng rồi bấm **− Xoá** để bỏ.
 ### Luồng stream đề xuất
 1. **🚀 Mở app** — mở OBS + toàn bộ app livestream trong danh sách (app đã mở rồi thì bỏ qua).
 2. Tạo buổi live trên YouTube Studio (hoặc trong OBS → **Manage Broadcast**).
-3. Điền **Video ID / Link**:
+3. Mở mục **YouTube**, điền **Video ID / Link**:
    - Dán link live: `youtube.com/watch?v=…`, `youtube.com/live/…`, `youtu.be/…` hoặc chỉ ID, **hoặc**
    - Bấm **📋 Chọn broadcast** → double-click buổi live muốn dùng.
 4. **▶ Go Live** — OBS bắt đầu stream. Nếu OBS chưa chọn broadcast, app đợi bạn chọn trong OBS
@@ -124,7 +130,7 @@ hiển thị. Chọn 1 dòng rồi bấm **− Xoá** để bỏ.
    ép tắt.
 
 ### Chỉ đọc chat (không điều khiển OBS)
-Điền Video ID / Link → bấm **▶ Đọc chat**. Bấm lại (**⏹ Dừng đọc**) để dừng.
+Mở mục **YouTube** → điền Video ID / Link → bấm **▶ Đọc chat**. Bấm lại (**⏹ Dừng đọc**) để dừng.
 
 ### Dòng trạng thái
 Chấm tròn cạnh dòng chữ ở cuối panel: 🟢 ổn · 🟠 đang chờ/cảnh báo · 🔴 lỗi (đọc chữ để biết lý do).

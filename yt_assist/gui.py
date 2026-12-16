@@ -8,6 +8,7 @@ Chuyển thể từ Yuhara `yuhara_app/gui.py` (Control Center), chỉ giữ ph�
   - Overlay chat luôn nổi trên cùng (overlay.py): chỉnh Rộng × Cao, tự ẩn khi không có tin
   - Voice: đọc to tin chat bằng Edge TTS (tts.py)
   - Đóng tất cả app ngoài (OBS + app livestream) bằng 1 nút
+  - Mỗi phần cấu hình là 1 mục gập/mở; cửa sổ tự co giãn theo các mục đang mở
 Đã BỎ so với Yuhara: backend/relay/VoiceVox/STT/mic/game plugins/tray/subtitle.
 
 Luồng chính:
@@ -32,6 +33,7 @@ from .youtube_auth import list_broadcasts, parse_video_id
 # ── Theme (giống Yuhara Control Center) ───────────────────────────────────────
 BG      = "#1e1e2e"
 SURFACE = "#313244"
+HOVER   = "#45475a"
 TEXT    = "#cdd6f4"
 SUBTEXT = "#a6adc8"
 GREEN   = "#a6e3a1"
@@ -56,7 +58,8 @@ class App:
         self.root = root
         self.root.title("Youtube Assistance")
         self.root.configure(bg=BG)
-        self.root.minsize(560, 820)
+        self.root.minsize(560, 1)
+        self.root.resizable(True, False)   # chiều cao do _fit_height tự tính theo mục đang mở
 
         self._cfg = load_config()
         self._q: queue.Queue = queue.Queue()      # status từ worker thread → main thread
@@ -78,14 +81,17 @@ class App:
             on_voice_toggle=self._toggle_voice,
         )
 
-        self._build()
-        self._apply_voice()   # đẩy cấu hình voice từ form xuống ChatVoice + icon 🔊/🔇
+        # Khôi phục vị trí/chiều rộng TRƯỚC khi dựng UI — _fit_height giữ chiều rộng hiện có
         geom = self._cfg.get("window_geometry", "")
         if geom:
             try:
                 self.root.geometry(geom)
             except tk.TclError:
                 pass
+        self.root.update_idletasks()
+        self._build()
+        self._apply_voice()   # đẩy cấu hình voice từ form xuống ChatVoice + icon 🔊/🔇
+        self._fit_height()
 
         self._overlay.show()   # overlay hiện sẵn — tin đầu tiên vào là thấy ngay
         self.root.protocol("WM_DELETE_WINDOW", self._quit)
@@ -102,6 +108,8 @@ class App:
             "obs_port":     self.v_obs_port.get().strip() or "4455",
             "obs_password": self.v_obs_pass.get(),
             "window_geometry": self._window_geometry(),
+            "open_sections": [k for k, (_h, body, _t) in self._sections.items()
+                              if body.winfo_manager()],
             "overlay_auto_hide_s": self._int_var(self.v_auto_hide, 30, 0, 3600),
             "tts_enabled":        self.v_tts_on.get(),
             "tts_voice":          self.v_tts_voice.get().strip() or VOICES[0],
@@ -145,9 +153,6 @@ class App:
         style = ttk.Style()
         style.theme_use("clam")
         style.configure("TFrame", background=BG)
-        style.configure("TLabelframe", background=BG, bordercolor=GRAY)
-        style.configure("TLabelframe.Label", background=BG, foreground=SUBTEXT,
-                        font=("Segoe UI", 9, "bold"))
         style.configure("TLabel", background=BG, foreground=TEXT, font=("Segoe UI", 10))
         style.configure("TEntry", fieldbackground=SURFACE, foreground=TEXT, insertcolor=TEXT,
                         bordercolor=GRAY, lightcolor=SURFACE, darkcolor=SURFACE)
@@ -159,9 +164,12 @@ class App:
         # Danh sách xổ xuống của Combobox là widget Tk thường → chỉnh qua option database
         self.root.option_add("*TCombobox*Listbox.background", SURFACE)
         self.root.option_add("*TCombobox*Listbox.foreground", TEXT)
+        style.configure("TScrollbar", background=SURFACE, troughcolor=BG, bordercolor=BG,
+                        arrowcolor=TEXT, lightcolor=SURFACE, darkcolor=SURFACE)
+        style.map("TScrollbar", background=[("active", HOVER)])
         style.configure("TCheckbutton", background=BG, foreground=SUBTEXT, font=("Segoe UI", 9))
         style.configure("TButton", background=SURFACE, foreground=TEXT, relief="flat")
-        style.map("TButton", background=[("active", "#45475a")])
+        style.map("TButton", background=[("active", HOVER)])
         for name, color, active in (("Start", GREEN, "#8ecf8a"), ("Stop", RED, "#d97a94"),
                                     ("Launch", "#cba6f7", "#b48ce0"), ("Close", PEACH, "#d68a96")):
             style.configure(f"{name}.TButton", background=color, foreground=BG,
@@ -211,12 +219,29 @@ class App:
                                     command=self.stop_stream)
         self._btn_stop.pack(side="left", padx=4)
 
-        outer = ttk.Frame(self.root, padding=(14, 14, 14, 6))
-        outer.pack(fill="both", expand=True)
+        # ── Vùng các mục gập/mở — cuộn được khi mở nhiều mục hơn chiều cao màn hình ─
+        area = ttk.Frame(self.root, padding=(14, 10, 14, 6))
+        area.pack(fill="both", expand=True)
+        self._scroll = ttk.Scrollbar(area, orient="vertical")
+        self._canvas = tk.Canvas(area, bg=BG, highlightthickness=0, height=1,
+                                 yscrollcommand=self._scroll.set)
+        self._scroll.config(command=self._canvas.yview)
+        self._canvas.pack(side="left", fill="both", expand=True)
+        outer = ttk.Frame(self._canvas)
+        win = self._canvas.create_window(0, 0, window=outer, anchor="nw")
+        self._canvas.bind("<Configure>", lambda e: self._canvas.itemconfigure(win, width=e.width))
+        self._content, self._bottom = outer, bottom
+        self._fit_job = None
+        for w in (outer, bottom):      # nội dung đổi chiều cao → chỉnh lại cửa sổ
+            w.bind("<Configure>", self._schedule_fit)
+        self.root.bind_all("<MouseWheel>", self._on_wheel)
+
+        self._sections: dict = {}      # key → (nút tiêu đề, khung nội dung, tên)
+        tk.Label(outer, text="Cấu hình", bg=BG, fg=TEXT,
+                 font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
 
         # ── YouTube ──────────────────────────────────────────────────────────
-        yt = ttk.LabelFrame(outer, text="YouTube", padding=10)
-        yt.pack(fill="x", pady=(0, 10))
+        yt = self._section(outer, "youtube", "YouTube")
         yt.columnconfigure(1, weight=1)
         ttk.Label(yt, text="Video ID / Link").grid(row=0, column=0, sticky="w")
         ttk.Entry(yt, textvariable=self.v_video).grid(row=0, column=1, sticky="ew", padx=6)
@@ -231,8 +256,7 @@ class App:
         self._btn_chat.pack(side="left")
 
         # ── OBS ──────────────────────────────────────────────────────────────
-        ob = ttk.LabelFrame(outer, text="OBS (WebSocket)", padding=10)
-        ob.pack(fill="x", pady=(0, 10))
+        ob = self._section(outer, "obs", "OBS")
         ob.columnconfigure(1, weight=1)
         ttk.Label(ob, text="OBS exe").grid(row=0, column=0, sticky="w")
         ttk.Entry(ob, textvariable=self.v_obs_path).grid(row=0, column=1, columnspan=3,
@@ -250,8 +274,7 @@ class App:
                                                                    sticky="ew", padx=6, pady=(6, 0))
 
         # ── App livestream (VNyan / Warudo / VSeeFace / ...) ─────────────────
-        ap = ttk.LabelFrame(outer, text="App livestream (VNyan, Warudo, VSeeFace, ...)", padding=10)
-        ap.pack(fill="x", pady=(0, 10))
+        ap = self._section(outer, "apps", "App livestream")
         self._apps_list = tk.Listbox(ap, height=4, bg=SURFACE, fg=TEXT, borderwidth=0,
                                      highlightthickness=0, selectbackground=GREEN,
                                      selectforeground=BG, font=("Segoe UI", 10),
@@ -264,8 +287,7 @@ class App:
         self._refresh_apps()
 
         # ── Overlay ──────────────────────────────────────────────────────────
-        ovf = ttk.LabelFrame(outer, text="Overlay chat", padding=10)
-        ovf.pack(fill="x", pady=(0, 10))
+        ovf = self._section(outer, "overlay", "Overlay chat")
         ov = ttk.Frame(ovf)
         ov.pack(fill="x")
         ttk.Button(ov, text="👁 Hiện/Ẩn", command=self._toggle_overlay).pack(side="left")
@@ -297,8 +319,7 @@ class App:
             e.bind("<Return>", lambda _e: self._apply_overlay())
 
         # ── Voice (đọc to tin chat) ──────────────────────────────────────────
-        vf = ttk.LabelFrame(outer, text="Voice — đọc to tin chat (Edge TTS, cần mạng)", padding=10)
-        vf.pack(fill="x")
+        vf = self._section(outer, "voice", "Voice (đọc to tin chat)")
         v1 = ttk.Frame(vf)
         v1.pack(fill="x")
         ttk.Checkbutton(v1, text="Bật đọc tin", variable=self.v_tts_on).pack(side="left")
@@ -322,6 +343,76 @@ class App:
         for var in (self.v_tts_on, self.v_tts_voice, self.v_tts_author, self.v_tts_super,
                     self.v_tts_rate, self.v_tts_vol):
             var.trace_add("write", lambda *_a: self._apply_voice())
+
+        for key in self._cfg.get("open_sections", []):   # mở lại các mục lần trước
+            self._set_section(key, True)
+
+    # ── Mục gập/mở ───────────────────────────────────────────────────────────
+
+    def _section(self, parent, key: str, title: str) -> ttk.Frame:
+        """Tạo 1 mục (mặc định gập): thanh tiêu đề bấm được + khung nội dung trả về."""
+        box = ttk.Frame(parent)
+        box.pack(fill="x", pady=(0, 4))
+        head = tk.Button(box, anchor="w", padx=20, pady=7, bg=SURFACE, fg=TEXT,
+                         activebackground=HOVER, activeforeground=TEXT, relief="flat",
+                         borderwidth=0, cursor="hand2", font=("Segoe UI", 11),
+                         command=lambda: self._toggle_section(key))
+        head.pack(fill="x")
+        head.bind("<Enter>", lambda _e: head.config(bg=HOVER))
+        head.bind("<Leave>", lambda _e: head.config(bg=SURFACE))
+        body = ttk.Frame(box, padding=(12, 10))
+        self._sections[key] = (head, body, title)
+        self._set_section(key, False)
+        return body
+
+    def _set_section(self, key: str, is_open: bool):
+        if key not in self._sections:    # config.json cũ/sửa tay có key lạ → bỏ qua
+            return
+        head, body, title = self._sections[key]
+        head.config(text=f"{title}   {'▾' if is_open else '›'}")
+        if is_open:
+            body.pack(fill="x")
+        else:
+            body.pack_forget()
+
+    def _toggle_section(self, key: str):
+        self._set_section(key, not self._sections[key][1].winfo_manager())
+        self._save()
+
+    def _schedule_fit(self, _event=None):
+        if self._fit_job is None:        # gộp nhiều <Configure> liên tiếp thành 1 lần
+            self._fit_job = self.root.after_idle(self._fit_height)
+
+    def _fit_height(self):
+        """Chỉnh chiều cao cửa sổ vừa nội dung; vượt màn hình thì hiện thanh cuộn."""
+        self._fit_job = None
+        if self.root.state() == "iconic":
+            return
+        self.root.update_idletasks()
+        screen = self.root.winfo_screenheight()
+        limit = screen - 90              # chừa thanh tiêu đề + taskbar
+        content = self._content.winfo_reqheight()
+        need = content + 16 + self._bottom.winfo_reqheight() + 14   # 16, 14 = padding của area, bottom
+        h = min(need, limit)
+        if need > limit:
+            self._scroll.pack(side="right", fill="y", before=self._canvas)
+        else:
+            self._scroll.pack_forget()
+            self._canvas.yview_moveto(0)
+        self._canvas.config(scrollregion=(0, 0, 0, content))
+        geom = f"{max(self.root.winfo_width(), 560)}x{h}"
+        x, y = self.root.winfo_x(), self.root.winfo_y()
+        if 0 <= y < screen and y + h > limit + 10:   # mở mục làm tràn đáy → đẩy cửa sổ lên
+            geom += f"+{x}+{max(limit + 10 - h, 0)}"
+        self.root.geometry(geom)
+
+    def _on_wheel(self, event):
+        # bind_all nhận cả sự kiện của overlay → chỉ cuộn khi chuột nằm trong vùng các mục.
+        # Listbox/Combobox tự xử lý con lăn.
+        w = event.widget
+        if (self._scroll.winfo_manager() and str(w).startswith(str(self._canvas))
+                and w.winfo_class() not in ("Listbox", "TCombobox")):
+            self._canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
 
     # ── App livestream list ──────────────────────────────────────────────────
 
@@ -445,6 +536,7 @@ class App:
         cfg = self._save()
         video_id = parse_video_id(cfg["video_id"])
         if not video_id:
+            self._set_section("youtube", True)   # mở sẵn ô cần điền
             self._post("Chưa có Video ID hợp lệ — dán link live hoặc bấm Chọn broadcast", "red")
             return False
         if self._chat_running():

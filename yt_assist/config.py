@@ -56,6 +56,7 @@ DEFAULTS = {
     "tts_rate":           0,       # tốc độ, % (-50..+50)
     "tts_volume":         80,      # âm lượng 0..100
     "window_geometry":   "",     # vị trí cửa sổ panel điều khiển
+    "open_sections":     [],     # các mục đang mở trên panel (youtube/obs/apps/overlay/voice)
 }
 
 
